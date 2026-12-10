@@ -1,0 +1,212 @@
+
+<header>
+  <h1>Video Toolkit</h1>
+  <div class="sub">Clip, trim, extract frames, build clips from images, and add audio — all local, nothing uploaded.</div>
+</header>
+
+<nav>
+  <button class="tab active" data-target="p-yt">YouTube Clipper</button>
+  <button class="tab" data-target="p-local">Local File Trimmer</button>
+  <button class="tab" data-target="p-jpg">Video to JPG</button>
+  <button class="tab" data-target="p-vid">JPG to Video</button>
+  <button class="tab" data-target="p-aud">Add Audio</button>
+  <button class="tab" data-target="p-set">Settings</button>
+</nav>
+
+<main>
+
+<section class="panel active" id="p-yt">
+  <div class="warn" id="ytProtoWarn" style="display:none">
+    <strong>Opened from a local file.</strong> YouTube's embedded player needs an HTTP/HTTPS origin. Serve this page from GitHub Pages or <code>localhost</code>, or you will get <strong>Error 153</strong>.
+  </div>
+  <div class="card">
+    <label for="ytUrl">YouTube URL</label>
+    <div class="row">
+      <input id="ytUrl" type="text" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+      <button class="primary fit" id="ytLoad">Load</button>
+    </div>
+    <p class="note">With the backend running, any video works — including ones that block embedding. Without it, only embedding-permitted videos can be clipped.</p>
+    <div class="err" id="ytErr"></div>
+    <div id="ytJump" style="margin-top:10px"></div>
+    <div id="ytHolder" style="margin-top:12px"></div>
+    <div class="dur" id="ytDur"></div>
+  </div>
+
+  <div class="card" id="ytCtl" style="display:none">
+    <div class="row">
+      <div>
+        <label for="ytMethod">Method</label>
+        <select id="ytMethod">
+          <option value="capture">Player capture (no setup, real time)</option>
+          <option value="download">Direct download (needs backend)</option>
+        </select>
+      </div>
+      <div>
+        <label for="ytQ">Export quality</label>
+        <select id="ytQ">
+          <option value="360">360p</option>
+          <option value="480">480p</option>
+          <option value="720" selected="">720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K / 2160p</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="ytStart">Start (seconds or HH:MM:SS)</label>
+        <input id="ytStart" type="text" placeholder="0:00" value="0:00">
+        <button class="fit" style="margin-top:6px" data-set="start" data-player="yt">Set from playhead</button>
+      </div>
+      <div>
+        <label for="ytEnd">End (seconds or HH:MM:SS)</label>
+        <input id="ytEnd" type="text" placeholder="0:30" value="0:30">
+        <button class="fit" style="margin-top:6px" data-set="end" data-player="yt">Set from playhead</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="fit"><button class="primary" id="ytRec">Record segment</button></div>
+      <div class="fit"><button class="primary" id="ytDl" style="display:none">Download segment</button></div>
+      <div class="fit"><button id="ytStop" disabled="">Stop</button></div>
+    </div>
+    <div class="dur" id="ytEst"></div>
+    <div class="dur" id="ytSrc"></div>
+    <p class="note" id="ytMethodNote"></p>
+    <div class="warn" style="margin-top:12px" id="ytWarn">No duration cap is applied. Recording runs in <strong>real time</strong> and buffers in memory: a 3-hour 4K capture is roughly <strong>34 GB</strong> at 25 Mbps before container overhead, and may exhaust RAM or disk on ordinary machines.</div>
+    <div class="err" id="ytRecErr"></div>
+    <div id="ytOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-local">
+  <div class="card">
+    <label for="locFile">Local video file (MP4, WebM, MOV…)</label>
+    <input id="locFile" type="file" accept="video/*">
+    <p class="note">Use this when you already have an authorized original file, or when no backend is running.</p>
+    <video id="locVideo" controls="" playsinline="" style="margin-top:12px"></video>
+    <div class="dur" id="locDur"></div>
+  </div>
+
+  <div class="card" id="locCtl" style="display:none">
+    <div class="row">
+      <div>
+        <label for="locStart">Start (seconds or HH:MM:SS)</label>
+        <input id="locStart" type="text" placeholder="0:00" value="0:00">
+        <button class="fit" style="margin-top:6px" data-set="start" data-player="loc">Set from playhead</button>
+      </div>
+      <div>
+        <label for="locEnd">End (seconds or HH:MM:SS)</label>
+        <input id="locEnd" type="text" placeholder="0:30" value="0:30">
+        <button class="fit" style="margin-top:6px" data-set="end" data-player="loc">Set from playhead</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="locMode">Method</label>
+        <select id="locMode">
+          <option value="capture">Browser capture (real time, no setup)</option>
+          <option value="ffmpeg-copy">FFmpeg backend — stream copy (fast, no re-encode)</option>
+          <option value="ffmpeg-encode">FFmpeg backend — re-encode to chosen quality</option>
+        </select>
+      </div>
+      <div>
+        <label for="locQ">Export quality (re-encode only)</label>
+        <select id="locQ">
+          <option value="360">360p</option>
+          <option value="480">480p</option>
+          <option value="720" selected="">720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K / 2160p</option>
+        </select>
+      </div>
+      <div class="fit"><button class="primary" id="locGo">Process segment</button></div>
+      <div class="fit"><button id="locStop" disabled="">Stop</button></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="fit"><button id="locSnap" style="display:none">Snap cuts to nearest keyframes</button></div>
+    </div>
+    <div class="dur" id="locEst"></div>
+    <div class="dur" id="locSnapMsg"></div>
+    <p class="note" id="locModeNote"></p>
+    <div class="warn" style="margin-top:12px">Stream copy keeps the original quality and takes seconds, but cuts can only land on keyframes. Use the snap button to see where they will actually fall. Re-encoding is frame-accurate but slower.</div>
+    <div class="err" id="locErr"></div>
+    <div id="locOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-jpg">
+  <div class="card">
+    <label for="jFile">Video file</label>
+    <input id="jFile" type="file" accept="video/*">
+    <div class="row" style="margin-top:12px">
+      <div><label for="jMode">Extraction</label>
+        <select id="jMode"><option value="interval">Every N seconds</option><option value="count">Fixed frame count</option></select></div>
+      <div><label for="jVal">Interval (s) / count</label><input id="jVal" type="number" min="0.1" step="0.1" value="5"></div>
+      <div><label for="jFmt">Format</label>
+        <select id="jFmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></div>
+      <div class="fit"><button class="primary" id="jGo">Extract frames</button></div>
+    </div>
+    <div class="err" id="jErr"></div>
+    <div class="dur" id="jProg"></div>
+    <div class="grid" id="jOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-vid">
+  <div class="card">
+    <label for="vFiles">Images (in order)</label>
+    <input id="vFiles" type="file" accept="image/*" multiple="">
+    <div class="row" style="margin-top:12px">
+      <div><label for="vFps">Frames per second</label><input id="vFps" type="number" min="1" max="60" value="30"></div>
+      <div><label for="vHold">Seconds per image</label><input id="vHold" type="number" min="0.1" step="0.1" value="2"></div>
+      <div class="fit"><button class="primary" id="vGo">Build video</button></div>
+    </div>
+    <div class="err" id="vErr"></div>
+    <div class="dur" id="vProg"></div>
+    <div class="grid" id="vOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-aud">
+  <div class="card">
+    <label for="aVideo">Video file</label>
+    <input id="aVideo" type="file" accept="video/*">
+    <label for="aAudio">Audio file</label>
+    <input id="aAudio" type="file" accept="audio/*">
+    <div class="row" style="margin-top:12px">
+      <div><label for="aMode">Mode</label>
+        <select id="aMode"><option value="mix">Mix with original audio</option><option value="replace">Replace original audio</option></select></div>
+      <div class="fit"><button class="primary" id="aGo">Process</button></div>
+    </div>
+    <div class="err" id="aErr"></div>
+    <div class="dur" id="aProg"></div>
+    <div id="aOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-set">
+  <div class="card">
+    <label for="beUrl">Backend URL</label>
+    <div class="row">
+      <input id="beUrl" type="url" placeholder="https://your-backend.onrender.com">
+      <button class="fit" id="beSave">Save</button>
+      <button class="fit" id="beTest">Test</button>
+    </div>
+    <p class="note">Unlocks direct downloads and frame-accurate trimming. Use an HTTPS host, or <code>localhost</code> while running locally. Stored in this browser only.</p>
+    <div class="err" id="beErr"></div>
+    <div class="ok" id="beOk"></div>
+  </div>
+  <div class="card">
+    <label>Environment</label>
+    <p class="note" id="envInfo"></p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Only process video you own or are permitted to edit. Direct download reads the public stream; player capture records what is on screen.
+</footer>
+
+
+
