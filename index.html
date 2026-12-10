@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Toolkit</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b23;--line:#27313d;--fg:#e6edf3;--muted:#8b98a8;--acc:#4c8dff;--warn:#ffb648;--err:#ff6b6b;--ok:#3ddc84}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 18px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:17px;letter-spacing:.2px}
+.sub{color:var(--muted);font-size:12px;margin-top:3px}
+nav{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:#11161d}
+.tab{background:transparent;border:1px solid transparent;color:var(--muted);padding:7px 12px;border-radius:7px;cursor:pointer;font-size:13px}
+.tab:hover{color:var(--fg);background:#1b222c}
+.tab.active{background:#1d2632;border-color:var(--line);color:#fff}
+main{padding:16px 18px 60px;max-width:1000px}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.5px}
+input[type=text],input[type=number],input[type=url],select{width:100%;background:#0c1116;border:1px solid var(--line);color:var(--fg);padding:9px 10px;border-radius:7px;font:inherit}
+input[type=file]{width:100%;background:#0c1116;border:1px dashed var(--line);padding:10px;border-radius:7px;color:var(--muted);font-size:13px}
+button{background:#1d2632;border:1px solid var(--line);color:var(--fg);padding:9px 14px;border-radius:7px;cursor:pointer;font:inherit;font-size:13px}
+button:hover:not(:disabled){background:#26323f}
+button.primary{background:var(--acc);border-color:var(--acc);color:#04101f;font-weight:600}
+button.primary:hover:not(:disabled){background:#6ba2ff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1 1 140px}
+.row .fit{flex:0 0 auto}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+.warn{background:#241c0c;border:1px solid #4a3a12;color:#f3cd8a;padding:10px 12px;border-radius:8px;font-size:12.5px;margin-bottom:12px}
+.err{background:#2a1414;border:1px solid #522;color:#ffb3b3;padding:10px 12px;border-radius:8px;font-size:12.5px;margin:10px 0;display:none}
+.ok{background:#0f2418;border:1px solid #1e5235;color:#a8f0c6;padding:10px 12px;border-radius:8px;font-size:12.5px;margin:10px 0;display:none}
+video{width:100%;background:#000;border-radius:8px;border:1px solid var(--line);display:block}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:#000}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:12px}
+.grid figure{margin:0;background:#0c1116;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.grid img{width:100%;display:block}
+.grid figcaption{font-size:10.5px;color:var(--muted);padding:3px 5px;text-align:center}
+a.dl{display:inline-block;margin-top:10px;background:var(--ok);color:#04210f;font-weight:600;padding:9px 14px;border-radius:7px;text-decoration:none;font-size:13px}
+.dur{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px;margin-top:8px}
+footer{color:var(--muted);font-size:11.5px;padding:0 18px 40px;max-width:1000px}
+code{background:#0c1116;border:1px solid var(--line);padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Video Toolkit</h1>
+  <div class="sub">Clip, trim, extract frames, build clips from images, and add audio — all local, nothing uploaded.</div>
+</header>
+
+<nav>
+  <button class="tab active" data-target="p-yt">YouTube Clipper</button>
+  <button class="tab" data-target="p-local">Local File Trimmer</button>
+  <button class="tab" data-target="p-jpg">Video to JPG</button>
+  <button class="tab" data-target="p-vid">JPG to Video</button>
+  <button class="tab" data-target="p-aud">Add Audio</button>
+  <button class="tab" data-target="p-set">Settings</button>
+</nav>
+
+<main>
+
+<section class="panel active" id="p-yt">
+  <div class="warn" id="ytProtoWarn" style="display:none">
+    <strong>Opened from a local file.</strong> YouTube's embedded player needs an HTTP/HTTPS origin. Serve this page from GitHub Pages or <code>localhost</code>, or you will get <strong>Error 153</strong>.
+  </div>
+  <div class="card">
+    <label for="ytUrl">YouTube URL</label>
+    <div class="row">
+      <input id="ytUrl" type="text" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+      <button class="primary fit" id="ytLoad">Load</button>
+    </div>
+    <p class="note">With the backend running, any video works — including ones that block embedding. Without it, only embedding-permitted videos can be clipped.</p>
+    <div class="err" id="ytErr"></div>
+    <div id="ytJump" style="margin-top:10px"></div>
+    <div id="ytHolder" style="margin-top:12px"></div>
+    <div class="dur" id="ytDur"></div>
+  </div>
+
+  <div class="card" id="ytCtl" style="display:none">
+    <div class="row">
+      <div>
+        <label for="ytMethod">Method</label>
+        <select id="ytMethod">
+          <option value="capture">Player capture (no setup, real time)</option>
+          <option value="download">Direct download (needs backend)</option>
+        </select>
+      </div>
+      <div>
+        <label for="ytQ">Export quality</label>
+        <select id="ytQ">
+          <option value="360">360p</option>
+          <option value="480">480p</option>
+          <option value="720" selected>720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K / 2160p</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="ytStart">Start (seconds or HH:MM:SS)</label>
+        <input id="ytStart" type="text" placeholder="0:00" value="0:00">
+        <button class="fit" style="margin-top:6px" data-set="start" data-player="yt">Set from playhead</button>
+      </div>
+      <div>
+        <label for="ytEnd">End (seconds or HH:MM:SS)</label>
+        <input id="ytEnd" type="text" placeholder="0:30" value="0:30">
+        <button class="fit" style="margin-top:6px" data-set="end" data-player="yt">Set from playhead</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="fit"><button class="primary" id="ytRec">Record segment</button></div>
+      <div class="fit"><button class="primary" id="ytDl" style="display:none">Download segment</button></div>
+      <div class="fit"><button id="ytStop" disabled>Stop</button></div>
+    </div>
+    <div class="dur" id="ytEst"></div>
+    <div class="dur" id="ytSrc"></div>
+    <p class="note" id="ytMethodNote"></p>
+    <div class="warn" style="margin-top:12px" id="ytWarn">No duration cap is applied. Recording runs in <strong>real time</strong> and buffers in memory: a 3-hour 4K capture is roughly <strong>34 GB</strong> at 25 Mbps before container overhead, and may exhaust RAM or disk on ordinary machines.</div>
+    <div class="err" id="ytRecErr"></div>
+    <div id="ytOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-local">
+  <div class="card">
+    <label for="locFile">Local video file (MP4, WebM, MOV…)</label>
+    <input id="locFile" type="file" accept="video/*">
+    <p class="note">Use this when you already have an authorized original file, or when no backend is running.</p>
+    <video id="locVideo" controls playsinline style="margin-top:12px"></video>
+    <div class="dur" id="locDur"></div>
+  </div>
+
+  <div class="card" id="locCtl" style="display:none">
+    <div class="row">
+      <div>
+        <label for="locStart">Start (seconds or HH:MM:SS)</label>
+        <input id="locStart" type="text" placeholder="0:00" value="0:00">
+        <button class="fit" style="margin-top:6px" data-set="start" data-player="loc">Set from playhead</button>
+      </div>
+      <div>
+        <label for="locEnd">End (seconds or HH:MM:SS)</label>
+        <input id="locEnd" type="text" placeholder="0:30" value="0:30">
+        <button class="fit" style="margin-top:6px" data-set="end" data-player="loc">Set from playhead</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="locMode">Method</label>
+        <select id="locMode">
+          <option value="capture">Browser capture (real time, no setup)</option>
+          <option value="ffmpeg-copy">FFmpeg backend — stream copy (fast, no re-encode)</option>
+          <option value="ffmpeg-encode">FFmpeg backend — re-encode to chosen quality</option>
+        </select>
+      </div>
+      <div>
+        <label for="locQ">Export quality (re-encode only)</label>
+        <select id="locQ">
+          <option value="360">360p</option>
+          <option value="480">480p</option>
+          <option value="720" selected>720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K / 2160p</option>
+        </select>
+      </div>
+      <div class="fit"><button class="primary" id="locGo">Process segment</button></div>
+      <div class="fit"><button id="locStop" disabled>Stop</button></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="fit"><button id="locSnap" style="display:none">Snap cuts to nearest keyframes</button></div>
+    </div>
+    <div class="dur" id="locEst"></div>
+    <div class="dur" id="locSnapMsg"></div>
+    <p class="note" id="locModeNote"></p>
+    <div class="warn" style="margin-top:12px">Stream copy keeps the original quality and takes seconds, but cuts can only land on keyframes. Use the snap button to see where they will actually fall. Re-encoding is frame-accurate but slower.</div>
+    <div class="err" id="locErr"></div>
+    <div id="locOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-jpg">
+  <div class="card">
+    <label for="jFile">Video file</label>
+    <input id="jFile" type="file" accept="video/*">
+    <div class="row" style="margin-top:12px">
+      <div><label for="jMode">Extraction</label>
+        <select id="jMode"><option value="interval">Every N seconds</option><option value="count">Fixed frame count</option></select></div>
+      <div><label for="jVal">Interval (s) / count</label><input id="jVal" type="number" min="0.1" step="0.1" value="5"></div>
+      <div><label for="jFmt">Format</label>
+        <select id="jFmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></div>
+      <div class="fit"><button class="primary" id="jGo">Extract frames</button></div>
+    </div>
+    <div class="err" id="jErr"></div>
+    <div class="dur" id="jProg"></div>
+    <div class="grid" id="jOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-vid">
+  <div class="card">
+    <label for="vFiles">Images (in order)</label>
+    <input id="vFiles" type="file" accept="image/*" multiple>
+    <div class="row" style="margin-top:12px">
+      <div><label for="vFps">Frames per second</label><input id="vFps" type="number" min="1" max="60" value="30"></div>
+      <div><label for="vHold">Seconds per image</label><input id="vHold" type="number" min="0.1" step="0.1" value="2"></div>
+      <div class="fit"><button class="primary" id="vGo">Build video</button></div>
+    </div>
+    <div class="err" id="vErr"></div>
+    <div class="dur" id="vProg"></div>
+    <div class="grid" id="vOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-aud">
+  <div class="card">
+    <label for="aVideo">Video file</label>
+    <input id="aVideo" type="file" accept="video/*">
+    <label for="aAudio">Audio file</label>
+    <input id="aAudio" type="file" accept="audio/*">
+    <div class="row" style="margin-top:12px">
+      <div><label for="aMode">Mode</label>
+        <select id="aMode"><option value="mix">Mix with original audio</option><option value="replace">Replace original audio</option></select></div>
+      <div class="fit"><button class="primary" id="aGo">Process</button></div>
+    </div>
+    <div class="err" id="aErr"></div>
+    <div class="dur" id="aProg"></div>
+    <div id="aOut"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-set">
+  <div class="card">
+    <label for="beUrl">Backend URL</label>
+    <div class="row">
+      <input id="beUrl" type="url" placeholder="https://your-backend.onrender.com">
+      <button class="fit" id="beSave">Save</button>
+      <button class="fit" id="beTest">Test</button>
+    </div>
+    <p class="note">Unlocks direct downloads and frame-accurate trimming. Use an HTTPS host, or <code>localhost</code> while running locally. Stored in this browser only.</p>
+    <div class="err" id="beErr"></div>
+    <div class="ok" id="beOk"></div>
+  </div>
+  <div class="card">
+    <label>Environment</label>
+    <p class="note" id="envInfo"></p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Only process video you own or are permitted to edit. Direct download reads the public stream; player capture records what is on screen.
+</footer>
+
+<script>
+(function(){
+"use strict";
+const $ = (s,r)=> (r||document).querySelector(s);
+const $$ = (s,r)=> Array.prototype.slice.call((r||document).querySelectorAll(s));
+
+$$('.tab').forEach(function(t){
+  t.addEventListener('click', function(){
+    $$('.tab').forEach(function(x){ x.classList.toggle('active', x===t); });
+    $$('.panel').forEach(function(p){ p.classList.toggle('active', p.id===t.dataset.target); });
+  });
+});
+
+const isFile = location.protocol === 'file:';
+if(isFile){ $('#ytProtoWarn').style.display='block'; }
+$('#envInfo').textContent =
+  'protocol: ' + location.protocol + '  |  origin: ' + location.origin +
+  '  |  MediaRecorder: ' + (typeof MediaRecorder!=='undefined') +
+  '  |  getDisplayMedia: ' + !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) +
+  '  |  backend: ' + ((localStorage.getItem('vt.backend')||'') ? 'configured' : 'none');
+
+const QUALITY = {'360':{mbps:1.5},'480':{mbps:2.5},'720':{mbps:5},'1080':{mbps:8},'2160':{mbps:25}};
+
+function parseTime(v){
+  v = String(v||'').trim();
+  if(!v) return NaN;
+  if(/^\d+(\.\d+)?$/.test(v)) return parseFloat(v);
+  const p = v.split(':');
+  if(p.some(function(x){ return x==='' || isNaN(Number(x)); })) return NaN;
+  const n = p.map(Number);
+  if(n.length===2) return n[0]*60+n[1];
+  if(n.length===3) return n[0]*3600+n[1]*60+n[2];
+  return NaN;
+}
+function fmt(t){
+  if(!isFinite(t)||t<0) t=0;
+  const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=Math.floor(t%60);
+  const pad=function(n){return String(n).padStart(2,'0');};
+  return (h?h+':'+pad(m):m)+':'+pad(s);
+}
+function pickMime(){
+  const c=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=h264,opus','video/webm','video/mp4'];
+  for(let i=0;i<c.length;i++){ if(window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i]; }
+  return '';
+}
+function human(bytes){
+  if(bytes>1e9) return (bytes/1e9).toFixed(1)+' GB';
+  if(bytes>1e6) return (bytes/1e6).toFixed(0)+' MB';
+  return (bytes/1e3).toFixed(0)+' KB';
+}
+function estimate(mbps, seconds){
+  if(!isFinite(seconds)||seconds<=0) return '—';
+  return human(mbps*1e6/8*seconds) + ' at ' + mbps + ' Mbps for ' + fmt(seconds);
+}
+function showErr(el,msg){ el.textContent=msg; el.style.display='block'; }
+function hideErr(el){ el.style.display='none'; }
+function downloadLink(container, blob, name){
+  container.innerHTML='';
+  const a=document.createElement('a');
+  a.className='dl'; a.href=URL.createObjectURL(blob); a.download=name;
+  a.textContent='Download ' + name + ' (' + human(blob.size) + ')';
+  container.appendChild(a);
+  const v=document.createElement('video');
+  v.controls=true; v.src=a.href; v.style.marginTop='12px';
+  container.appendChild(v);
+  const p=document.createElement('p');
+  p.className='note'; p.textContent='If the download stalls, right-click the video and use Save Video As.';
+  container.appendChild(p);
+}
+function safeName(s){ return (s||'clip').replace(/[^\w\-. ]+/g,'').trim().slice(0,60) || 'clip'; }
+function backendUrl(){ return (localStorage.getItem('vt.backend')||'').replace(/\/$/,''); }
+
+$$('[data-set]').forEach(function(b){
+  b.addEventListener('click', function(){
+    const isYt = b.dataset.player==='yt';
+    const t = isYt ? (ytPlayer && ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : NaN)
+                   : $('#locVideo').currentTime;
+    if(!isFinite(t)) return;
+    const target = b.dataset.set==='start' ? (isYt?$('#ytStart'):$('#locStart')) : (isYt?$('#ytEnd'):$('#locEnd'));
+    target.value = fmt(t);
+    refreshEstimates();
+  });
+});
+
+let ytPlayer=null, ytApiPromise=null, ytDuration=0, ytRecorder=null, ytStream=null, ytTimer=null, ytChunks=[];
+let ytMeta=null, ytUrl='';
+
+function ensureYtApi(){
+  if(ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise(function(res){
+    if(window.YT && window.YT.Player) return res();
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function(){ if(prev) prev(); res(); };
+    if(!document.getElementById('ytapi')){
+      const s=document.createElement('script');
+      s.id='ytapi'; s.src='https://www.youtube.com/iframe_api';
+      document.head.appendChild(s);
+    }
+  });
+  return ytApiPromise;
+}
+function videoId(url){
+  const m = String(url).match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+function applyMethod(){
+  const dl = $('#ytMethod').value === 'download';
+  $('#ytDl').style.display = dl ? 'inline-block' : 'none';
+  $('#ytRec').style.display = dl ? 'none' : 'inline-block';
+  $('#ytMethodNote').textContent = dl
+    ? 'Fetches the actual media stream through the backend. Not real time, no embedding restriction, no duration cap.'
+    : 'Records the visible player in real time. Works without any backend, but only for videos that allow embedding.';
+  $('#ytWarn').innerHTML = dl
+    ? 'Long 4K segments produce very large files (roughly 34 GB per 3 hours at 25 Mbps). The backend needs the matching disk space and the transfer can take a while.'
+    : 'No duration cap is applied. Recording runs in <strong>real time</strong> and buffers in memory: a 3-hour 4K capture is roughly <strong>34 GB</strong> at 25 Mbps before container overhead, and may exhaust RAM or disk on ordinary machines.';
+  refreshEstimates();
+}
+$('#ytMethod').addEventListener('change', applyMethod);
+
+$('#ytLoad').addEventListener('click', async function(){
+  hideErr($('#ytErr')); $('#ytOut').innerHTML=''; $('#ytCtl').style.display='none';
+  $('#ytJump').innerHTML=''; $('#ytSrc').textContent=''; ytMeta=null;
+  const id = videoId($('#ytUrl').value);
+  if(!id){ showErr($('#ytErr'),'Could not read a video ID from that URL.'); return; }
+  ytUrl = 'https://www.youtube.com/watch?v=' + id;
+  if(isFile){
+    showErr($('#ytErr'),'Running from file://, so the player will fail with Error 153. Host the page or use direct download.');
+  }
+  if(backendUrl()){ $('#ytMethod').value='download'; }
+  if(backendUrl()) probe();
+
+  await ensureYtApi();
+  if(ytPlayer && ytPlayer.destroy) { try{ ytPlayer.destroy(); }catch(e){} }
+  $('#ytHolder').innerHTML='<div id="ytPlayer"></div>';
+  ytPlayer = new YT.Player('ytPlayer', {
+    videoId: id,
+    playerVars: { rel:0, modestbranding:1, playsinline:1, origin: location.origin },
+    events: {
+      onReady: function(ev){
+        ytDuration = ev.target.getDuration() || 0;
+        $('#ytCtl').style.display='block';
+        $('#ytStart').value='0:00';
+        $('#ytEnd').value=fmt(Math.min(30, ytDuration||30));
+        if(!ytMeta) $('#ytDur').textContent = 'Duration ' + fmt(ytDuration);
+        applyMethod();
+      },
+      onError: function(ev){
+        const code = ev.data;
+        if(code===101 || code===150){
+          const hasBe = !!backendUrl();
+          if(hasBe){
+            $('#ytMethod').value='download'; applyMethod();
+            $('#ytCtl').style.display='block';
+            $('#ytDur').textContent='Embedding blocked — switched to direct download.';
+            $('#ytStart').value='0:00';
+            if(ytMeta && ytMeta.duration) $('#ytEnd').value=fmt(Math.min(30, ytMeta.duration));
+          } else {
+            showErr($('#ytErr'),
+              'This owner disabled embedding (error '+code+'). Official music channels such as Vevo do this routinely. ' +
+              'Start the backend to download it directly, or use the Local File Trimmer.');
+            $('#ytJump').innerHTML='<button id="ytJumpBtn">Open Local File Trimmer</button>';
+            $('#ytJumpBtn').onclick=function(){ document.querySelector('.tab[data-target="p-local"]').click(); };
+            $('#ytCtl').style.display='none';
+            $('#ytDur').textContent='';
+          }
+        } else if(code===153){
+          showErr($('#ytErr'),'Error 153: no HTTP referer. Open the page from a hosted URL or localhost, not file://.');
+        } else if(code===100){
+          showErr($('#ytErr'),'Video not found or private.');
+        } else {
+          showErr($('#ytErr'),'Player error '+code+'.');
+        }
+      }
+    }
+  });
+});
+
+async function probe(){
+  try{
+    const res = await fetch(backendUrl()+'/probe?url='+encodeURIComponent(ytUrl));
+    if(!res.ok) return;
+    ytMeta = await res.json();
+    if(ytMeta.title) $('#ytDur').textContent = ytMeta.title;
+    if(ytMeta.duration){
+      $('#ytDur').textContent += ' — ' + fmt(ytMeta.duration);
+      if($('#ytEnd').value==='0:30') $('#ytEnd').value = fmt(Math.min(30, ytMeta.duration));
+    }
+    const maxH = ytMeta.maxHeight || 0;
+    $$('#ytQ option').forEach(function(o){
+      const tooHigh = maxH && parseInt(o.value) > maxH;
+      o.disabled = tooHigh;
+      o.textContent = o.textContent.replace(' (source)', '').replace(' (above source)','') + (tooHigh ? ' (above source)' : parseInt(o.value)===maxH ? ' (source)' : '');
+    });
+    if(maxH && parseInt($('#ytQ').value) > maxH){
+      $('#ytQ').value = String(maxH >= 2160 ? 2160 : maxH >= 1080 ? 1080 : maxH >= 720 ? 720 : 480);
+    }
+    $('#ytSrc').textContent = maxH ? 'Source tops out at ' + maxH + 'p — higher outputs are upscales.' : '';
+    $('#ytCtl').style.display='block';
+    refreshEstimates();
+  }catch(e){}
+}
+
+function refreshEstimates(){
+  const s=parseTime($('#ytStart').value), e=parseTime($('#ytEnd').value);
+  const q=QUALITY[$('#ytQ').value];
+  $('#ytEst').textContent = (isFinite(s)&&isFinite(e)&&e>s)
+    ? 'Segment ' + fmt(e-s) + ' — approx ' + estimate(q.mbps, e-s) + ($('#ytMethod').value==='download' ? '' : ' (real time to record)')
+    : 'Set a start and end time.';
+  const ls=parseTime($('#locStart').value), le=parseTime($('#locEnd').value), lq=QUALITY[$('#locQ').value];
+  $('#locEst').textContent = (isFinite(ls)&&isFinite(le)&&le>ls)
+    ? 'Segment ' + fmt(le-ls) + ' — approx ' + estimate(lq.mbps, le-ls) : '';
+}
+['#ytStart','#ytEnd','#ytQ','#locStart','#locEnd','#locQ'].forEach(function(sel){
+  $(sel).addEventListener('input', refreshEstimates);
+  $(sel).addEventListener('change', refreshEstimates);
+});
+
+$('#ytDl').addEventListener('click', async function(){
+  hideErr($('#ytRecErr')); $('#ytOut').innerHTML='';
+  const s=parseTime($('#ytStart').value), e=parseTime($('#ytEnd').value);
+  if(!isFinite(s)||!isFinite(e)){ showErr($('#ytRecErr'),'Start and end must be times.'); return; }
+  if(e<=s){ showErr($('#ytRecErr'),'End must be after start.'); return; }
+  const base=backendUrl();
+  if(!base){ showErr($('#ytRecErr'),'No backend configured. Add its URL in Settings.'); return; }
+
+  $('#ytDl').disabled=true;
+  $('#ytDur').textContent='Downloading on the backend…';
+  const fd=new FormData();
+  fd.append('url', ytUrl);
+  fd.append('start', String(s));
+  fd.append('end', String(e));
+  fd.append('height', $('#ytQ').value);
+  try{
+    const res=await fetch(base+'/yt',{method:'POST',body:fd});
+    if(!res.ok) throw new Error(await res.text());
+    const blob=await res.blob();
+    downloadLink($('#ytOut'), blob, safeName(ytMeta && ytMeta.title) + '-' + fmt(s).replace(/:/g,'') + '.mp4');
+    $('#ytDur').textContent='Done.';
+  }catch(err){
+    showErr($('#ytRecErr'),'Download failed: '+err.message);
+  }finally{ $('#ytDl').disabled=false; }
+});
+
+$('#ytRec').addEventListener('click', async function(){
+  hideErr($('#ytRecErr')); $('#ytOut').innerHTML='';
+  const s=parseTime($('#ytStart').value), e=parseTime($('#ytEnd').value);
+  if(!isFinite(s)||!isFinite(e)){ showErr($('#ytRecErr'),'Start and end must be times.'); return; }
+  if(e<=s){ showErr($('#ytRecErr'),'End must be after start.'); return; }
+  const q=QUALITY[$('#ytQ').value];
+
+  const estBytes = q.mbps*1e6/8*(e-s);
+  if(estBytes > 4e9 && !confirm('This capture is about ' + human(estBytes) + ' and will take ' + fmt(e-s) + ' of real time. Very long 4K recordings can exhaust memory or disk and fail partway. Continue?')) return;
+
+  try{
+    ytStream = await navigator.mediaDevices.getDisplayMedia({
+      video:{ frameRate:30, width:{ideal:3840}, height:{ideal:q.mbps>=8?2160:q.mbps>=5?1080:720} },
+      audio:true, preferCurrentTab:true, selfBrowserSurface:'include'
+    });
+  }catch(err){
+    showErr($('#ytRecErr'),'Capture cancelled or blocked: '+err.message+' — if this is inside an iframe, open the page directly.');
+    return;
+  }
+
+  ytChunks=[];
+  const mime=pickMime();
+  ytRecorder = new MediaRecorder(ytStream, mime ? {mimeType:mime, videoBitsPerSecond:q.mbps*1e6} : {videoBitsPerSecond:q.mbps*1e6});
+  ytRecorder.ondataavailable = function(ev){ if(ev.data && ev.data.size) ytChunks.push(ev.data); };
+  ytRecorder.onstop = function(){
+    if(ytTimer){ clearInterval(ytTimer); ytTimer=null; }
+    if(ytStream){ ytStream.getTracks().forEach(function(t){ t.stop(); }); ytStream=null; }
+    $('#ytRec').disabled=false; $('#ytStop').disabled=true;
+    if(!ytChunks.length){ showErr($('#ytRecErr'),'Nothing was recorded.'); return; }
+    let title='youtube-clip';
+    try{ title = safeName(ytPlayer.getVideoData().title); }catch(err){}
+    const blob=new Blob(ytChunks,{type:(mime||'video/webm').split(';')[0]});
+    downloadLink($('#ytOut'), blob, title+'-'+fmt(s).replace(/:/g,'')+'.webm');
+  };
+  ytStream.getVideoTracks()[0].addEventListener('ended', function(){
+    if(ytRecorder && ytRecorder.state!=='inactive') ytRecorder.stop();
+  });
+
+  ytPlayer.seekTo(s, true);
+  ytPlayer.playVideo();
+  await new Promise(function(r){ setTimeout(r, 700); });
+  ytRecorder.start(1000);
+  $('#ytRec').disabled=true; $('#ytStop').disabled=false;
+
+  ytTimer = setInterval(function(){
+    const t = ytPlayer.getCurrentTime();
+    $('#ytDur').textContent = 'Recording… ' + fmt(t) + ' / ' + fmt(e);
+    if(t >= e){ if(ytRecorder.state!=='inactive') ytRecorder.stop(); }
+  }, 200);
+});
+
+$('#ytStop').addEventListener('click', function(){
+  if(ytRecorder && ytRecorder.state!=='inactive') ytRecorder.stop();
+});
+
+const locVideo = $('#locVideo');
+let locRecorder=null, locTimer=null, locChunks=[], locUrl=null;
+
+$('#locFile').addEventListener('change', function(ev){
+  const f = ev.target.files[0];
+  if(!f) return;
+  $('#locSnapMsg').textContent='';
+  if(locUrl) URL.revokeObjectURL(locUrl);
+  locUrl = URL.createObjectURL(f);
+  locVideo.src = locUrl;
+  $('#locCtl').style.display='block';
+  $('#locOut').innerHTML='';
+  locVideo.onloadedmetadata = function(){
+    $('#locDur').textContent = 'Duration ' + fmt(locVideo.duration) + ' — ' + f.name + ' (' + human(f.size) + ')';
+    $('#locStart').value='0:00';
+    $('#locEnd').value=fmt(Math.min(30, locVideo.duration||30));
+    refreshEstimates();
+  };
+});
+
+$('#locMode').addEventListener('change', function(){
+  const m=$('#locMode').value;
+  $('#locSnap').style.display = m==='ffmpeg-copy' ? 'inline-block' : 'none';
+  $('#locModeNote').textContent =
+    m==='capture' ? 'Records the element in real time at the source resolution. Simple, no setup, but a 2-hour segment takes 2 hours.'
+    : m==='ffmpeg-copy' ? 'Backend copies the stream without re-encoding: near-instant and lossless, but cuts snap to the nearest keyframes. Snap first to see the real range.'
+    : 'Backend re-encodes at the chosen height. Frame-accurate, faster than real time, but quality is capped by the source.';
+});
+
+$('#locSnap').addEventListener('click', async function(){
+  const base=backendUrl();
+  if(!base){ showErr($('#locErr'),'Snapping needs the backend. Set its URL in Settings.'); return; }
+  const file=$('#locFile').files[0];
+  if(!file) return;
+  hideErr($('#locErr'));
+  $('#locSnapMsg').textContent='Reading keyframes…';
+  const fd=new FormData(); fd.append('file', file);
+  try{
+    const res=await fetch(base+'/keyframes',{method:'POST',body:fd});
+    if(!res.ok) throw new Error(await res.text());
+    const kf = (await res.json()).sort(function(a,b){return a-b;});
+    if(!kf.length){ $('#locSnapMsg').textContent='No keyframes reported.'; return; }
+    const s=parseTime($('#locStart').value), e=parseTime($('#locEnd').value);
+    const lo = kf.filter(function(k){return k<=s;}).pop();
+    const hi = kf.find(function(k){return k>=e;});
+    if(lo===undefined || hi===undefined){ $('#locSnapMsg').textContent='Range is outside the keyframe list.'; return; }
+    $('#locStart').value=fmt(lo); $('#locEnd').value=fmt(hi);
+    $('#locSnapMsg').textContent='Cuts moved to keyframes: ' + fmt(lo) + ' → ' + fmt(hi);
+    refreshEstimates();
+  }catch(err){
+    $('#locSnapMsg').textContent='';
+    showErr($('#locErr'),'Keyframe probe failed: '+err.message);
+  }
+});
+
+$('#locGo').addEventListener('click', async function(){
+  hideErr($('#locErr')); $('#locOut').innerHTML='';
+  const s=parseTime($('#locStart').value), e=parseTime($('#locEnd').value);
+  if(!isFinite(s)||!isFinite(e)){ showErr($('#locErr'),'Start and end must be times.'); return; }
+  if(e<=s){ showErr($('#locErr'),'End must be after start.'); return; }
+  const mode=$('#locMode').value;
+
+  if(mode!=='capture'){ await backendTrim(s,e,mode); return; }
+
+  if(!(locVideo.captureStream || locVideo.mozCaptureStream)){
+    showErr($('#locErr'),'This browser cannot capture a video element. Use the FFmpeg backend method.'); return;
+  }
+  const q=QUALITY[$('#locQ').value];
+  const estBytes=q.mbps*1e6/8*(e-s);
+  if(estBytes > 4e9 && !confirm('About ' + human(estBytes) + ' over ' + fmt(e-s) + ' of real time. Continue?')) return;
+
+  const stream = locVideo.captureStream ? locVideo.captureStream() : locVideo.mozCaptureStream();
+  if(!stream.getAudioTracks().length){
+    $('#locErr').style.display='block';
+    $('#locErr').textContent='No audio track captured — continuing with video only.';
+  }
+  locChunks=[];
+  const mime=pickMime();
+  locRecorder = new MediaRecorder(stream, mime?{mimeType:mime, videoBitsPerSecond:q.mbps*1e6}:{});
+  locRecorder.ondataavailable=function(ev){ if(ev.data && ev.data.size) locChunks.push(ev.data); };
+  locRecorder.onstop=function(){
+    if(locTimer){ clearInterval(locTimer); locTimer=null; }
+    locVideo.pause();
+    $('#locGo').disabled=false; $('#locStop').disabled=true;
+    if(!locChunks.length){ showErr($('#locErr'),'Nothing was recorded.'); return; }
+    downloadLink($('#locOut'), new Blob(locChunks,{type:(mime||'video/webm').split(';')[0]}), 'trim-' + fmt(s).replace(/:/g,'') + '-' + Date.now() + '.webm');
+  };
+  locVideo.currentTime = s;
+  await new Promise(function(r){ locVideo.onseeked=function(){ locVideo.onseeked=null; r(); }; });
+  locVideo.play();
+  locRecorder.start(1000);
+  $('#locGo').disabled=true; $('#locStop').disabled=false;
+  locTimer=setInterval(function(){
+    $('#locDur').textContent = 'Recording… ' + fmt(locVideo.currentTime) + ' / ' + fmt(e);
+    if(locVideo.currentTime >= e){ if(locRecorder.state!=='inactive') locRecorder.stop(); }
+  }, 150);
+});
+
+$('#locStop').addEventListener('click', function(){
+  if(locRecorder && locRecorder.state!=='inactive') locRecorder.stop();
+});
+
+async function backendTrim(s,e,mode){
+  const base=backendUrl();
+  if(!base){ showErr($('#locErr'),'No backend URL saved. Add one in Settings, or switch to browser capture.'); return; }
+  const file=$('#locFile').files[0];
+  if(!file){ showErr($('#locErr'),'Choose a file first.'); return; }
+  const fd=new FormData();
+  fd.append('file', file);
+  fd.append('start', String(s));
+  fd.append('end', String(e));
+  fd.append('mode', mode==='ffmpeg-copy'?'copy':'encode');
+  fd.append('height', $('#locQ').value);
+  $('#locDur').textContent='Sending to backend…';
+  $('#locGo').disabled=true;
+  try{
+    const res=await fetch(base+'/trim',{method:'POST',body:fd});
+    if(!res.ok) throw new Error((await res.text())||('HTTP '+res.status));
+    const blob=await res.blob();
+    const ext = blob.type.includes('mp4') ? '.mp4' : blob.type.includes('webm') ? '.webm' : '.mkv';
+    downloadLink($('#locOut'), blob, 'trim-' + fmt(s).replace(/:/g,'') + '-' + Date.now() + ext);
+    $('#locDur').textContent='Done.';
+  }catch(err){
+    showErr($('#locErr'),'Backend failed: '+err.message+' — check that it is running and CORS is open.');
+  }finally{ $('#locGo').disabled=false; }
+}
+
+$('#beSave').addEventListener('click', function(){
+  localStorage.setItem('vt.backend', $('#beUrl').value.trim());
+  $('#beOk').textContent='Saved.'; $('#beOk').style.display='block';
+  hideErr($('#beErr'));
+});
+$('#beTest').addEventListener('click', async function(){
+  hideErr($('#beErr')); $('#beOk').style.display='none';
+  const base=$('#beUrl').value.trim().replace(/\/$/,'');
+  try{
+    const res=await fetch(base+'/health');
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const body = await res.text();
+    $('#beOk').textContent='Backend reachable. ' + body;
+    $('#beOk').style.display='block';
+  }catch(err){ showErr($('#beErr'),'Unreachable: '+err.message); }
+});
+$('#beUrl').value = localStorage.getItem('vt.backend')||'';
+
+$('#jGo').addEventListener('click', async function(){
+  hideErr($('#jErr')); $('#jOut').innerHTML=''; $('#jProg').textContent='';
+  const f=$('#jFile').files[0];
+  if(!f){ showErr($('#jErr'),'Choose a video first.'); return; }
+  const url=URL.createObjectURL(f);
+  const v=document.createElement('video');
+  v.src=url; v.muted=true; v.playsInline=true;
+  try{ await new Promise(function(r,rej){ v.onloadedmetadata=r; v.onerror=function(){rej(new Error('Cannot decode this file.'));}; }); }
+  catch(err){ showErr($('#jErr'),err.message); URL.revokeObjectURL(url); return; }
+
+  const dur=v.duration;
+  if(!isFinite(dur)){ showErr($('#jErr'),'Unknown duration.'); URL.revokeObjectURL(url); return; }
+  const mode=$('#jMode').value;
+  const val=parseFloat($('#jVal').value)||5;
+  const times=[];
+  if(mode==='interval'){ for(let t=0;t<dur;t+=val) times.push(t); }
+  else { const n=Math.max(1,Math.min(600,Math.round(val))); for(let i=0;i<n;i++) times.push(dur*(i+0.5)/n); }
+
+  const c=document.createElement('canvas');
+  c.width=v.videoWidth; c.height=v.videoHeight;
+  const ctx=c.getContext('2d');
+  const type=$('#jFmt').value;
+  const ext=type==='image/png'?'png':'jpg';
+  const base=f.name.replace(/\.[^.]+$/,'');
+
+  for(let i=0;i<times.length;i++){
+    await new Promise(function(r){ v.onseeked=r; v.currentTime=times[i]; });
+    ctx.drawImage(v,0,0,c.width,c.height);
+    const blob=await new Promise(function(r){ c.toBlob(r,type,0.92); });
+    const fig=document.createElement('figure');
+    const img=document.createElement('img');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=base+'-'+String(i+1).padStart(3,'0')+'.'+ext;
+    img.src=a.href; a.appendChild(img);
+    const cap=document.createElement('figcaption');
+    cap.textContent=fmt(times[i]);
+    fig.appendChild(a); fig.appendChild(cap);
+    $('#jOut').appendChild(fig);
+    $('#jProg').textContent='Extracted '+(i+1)+' of '+times.length;
+  }
+  URL.revokeObjectURL(url);
+});
+
+$('#vGo').addEventListener('click', async function(){
+  hideErr($('#vErr')); $('#vOut').innerHTML=''; $('#vProg').textContent='';
+  const files=Array.prototype.slice.call($('#vFiles').files||[]);
+  if(!files.length){ showErr($('#vErr'),'Choose at least one image.'); return; }
+  const fps=Math.max(1,Math.min(60,parseInt($('#vFps').value)||30));
+  const hold=Math.max(0.1,parseFloat($('#vHold').value)||2);
+
+  const bitmaps=[];
+  for(const f of files){
+    try{ bitmaps.push(await createImageBitmap(f)); }
+    catch(e){ showErr($('#vErr'),'Skipped '+f.name+' (not a decodable image).'); }
+  }
+  if(!bitmaps.length){ showErr($('#vErr'),'No usable images.'); return; }
+
+  const w=bitmaps[0].width, h=bitmaps[0].height;
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx=c.getContext('2d');
+  const stream=c.captureStream(fps);
+  const mime=pickMime();
+  const rec=new MediaRecorder(stream, mime?{mimeType:mime, videoBitsPerSecond:8e6}:{});
+  const chunks=[];
+  rec.ondataavailable=function(ev){ if(ev.data.size) chunks.push(ev.data); };
+  rec.onstop=function(){
+    downloadLink($('#vOut'), new Blob(chunks,{type:(mime||'video/webm').split(';')[0]}), 'slideshow-'+Date.now()+'.webm');
+    $('#vProg').textContent='Done.';
+  };
+  rec.start(500);
+
+  const perFrame=Math.max(1, Math.round(fps*hold));
+  let idx=0;
+  const total=bitmaps.length*perFrame;
+  const step=function(){
+    const b=bitmaps[Math.min(bitmaps.length-1, Math.floor(idx/perFrame))];
+    ctx.drawImage(b,0,0,w,h);
+    idx++;
+    $('#vProg').textContent='Frame '+idx+' of '+total;
+    if(idx>=total){ rec.stop(); return; }
+    setTimeout(step, 1000/fps);
+  };
+  step();
+});
+
+$('#aGo').addEventListener('click', async function(){
+  hideErr($('#aErr')); $('#aOut').innerHTML=''; $('#aProg').textContent='';
+  const vf=$('#aVideo').files[0], af=$('#aAudio').files[0];
+  if(!vf||!af){ showErr($('#aErr'),'Choose both a video and an audio file.'); return; }
+  const mode=$('#aMode').value;
+
+  const v=document.createElement('video');
+  v.src=URL.createObjectURL(vf); v.playsInline=true;
+  const a=document.createElement('audio');
+  a.src=URL.createObjectURL(af);
+  try{
+    await new Promise(function(r,rej){ v.onloadedmetadata=r; v.onerror=rej; });
+    await new Promise(function(r,rej){ a.onloadedmetadata=r; a.onerror=rej; });
+  }catch(e){ showErr($('#aErr'),'Could not load one of the files.'); return; }
+
+  if(!(v.captureStream||v.mozCaptureStream) || !(a.captureStream||a.mozCaptureStream)){
+    showErr($('#aErr'),'This browser cannot capture media elements. Try Chrome or Edge.'); return;
+  }
+  const vStream=v.captureStream?v.captureStream():v.mozCaptureStream();
+  const aStream=a.captureStream?a.captureStream():a.mozCaptureStream();
+  const tracks=[vStream.getVideoTracks()[0]];
+  const at=aStream.getAudioTracks()[0];
+  if(!at){ showErr($('#aErr'),'Audio file produced no audio track.'); return; }
+  tracks.push(at);
+  if(mode==='mix'){
+    const vt=vStream.getAudioTracks()[0];
+    if(vt) tracks.push(vt);
+  }
+  const mixed=new MediaStream(tracks);
+  const mime=pickMime();
+  const rec=new MediaRecorder(mixed, mime?{mimeType:mime, videoBitsPerSecond:8e6}:{});
+  const chunks=[];
+  rec.ondataavailable=function(ev){ if(ev.data.size) chunks.push(ev.data); };
+  rec.onstop=function(){
+    downloadLink($('#aOut'), new Blob(chunks,{type:(mime||'video/webm').split(';')[0]}), 'audio-'+mode+'-'+Date.now()+'.webm');
+    $('#aProg').textContent='Done.';
+  };
+  rec.start(500);
+  v.play(); a.play();
+  const tick=setInterval(function(){
+    $('#aProg').textContent='Recording '+fmt(v.currentTime)+' / '+fmt(v.duration);
+  }, 250);
+  v.onended=function(){ clearInterval(tick); rec.stop(); };
+  if(mode==='replace'){ a.currentTime=0; }
+});
+
+})();
+</script>
+</body>
+</html>
