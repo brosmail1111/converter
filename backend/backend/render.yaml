@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: video-toolkit-backend
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
