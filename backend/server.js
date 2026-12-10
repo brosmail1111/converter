@@ -10,6 +10,9 @@ const YTDLP = process.env.YTDLP_PATH || 'yt-dlp';
 const app = express();
 const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 64 * 1024 ** 3 } });
 
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
 app.use((req, res, next) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Headers', '*');
@@ -46,9 +49,14 @@ app.get('/probe', (req, res) => {
     });
 });
 
-app.post('/yt', (req, res) => {
-  const { url, start, end, height } = req.body;
-  const s = parseFloat(start), e = parseFloat(end), h = Math.min(2160, parseInt(height) || 1080);
+// upload.none() parses the multipart text fields; without it req.body is undefined.
+app.post('/yt', upload.none(), (req, res) => {
+  const body = req.body || {};
+  const url = body.url;
+  const s = parseFloat(body.start);
+  const e = parseFloat(body.end);
+  const h = Math.min(2160, parseInt(body.height) || 1080);
+
   if (!url) return res.status(400).send('No url');
   if (!isFinite(s) || !isFinite(e) || e <= s) return res.status(400).send('Bad range');
 
@@ -92,8 +100,12 @@ app.post('/keyframes', upload.single('file'), (req, res) => {
 });
 
 app.post('/trim', upload.single('file'), (req, res) => {
-  const { start, end, mode, height } = req.body;
-  const s = parseFloat(start), e = parseFloat(end);
+  const body = req.body || {};
+  const s = parseFloat(body.start);
+  const e = parseFloat(body.end);
+  const mode = body.mode;
+  const height = body.height;
+
   if (!req.file) return res.status(400).send('No file');
   if (!isFinite(s) || !isFinite(e) || e <= s) return res.status(400).send('Bad range');
 
